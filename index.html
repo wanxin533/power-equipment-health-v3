@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备健康管理大模型系统 - 省公司总览</title>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0e27; --bg-secondary: #1a1f3a; --bg-card: rgba(22, 33, 62, 0.8);
+            --accent-green: #006633; --accent-green-light: #00cc66; --accent-blue: #00d4ff;
+            --accent-purple: #7b2cbf; --text-primary: #ffffff; --text-secondary: #a0a8c0;
+            --warning: #ff9800; --danger: #ff4444; --success: #00c853;
+        }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1430 100%); color: var(--text-primary); min-height: 100vh; }
+        .bg-particles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+        .particle { position: absolute; width: 4px; height: 4px; background: var(--accent-green-light); border-radius: 50%; opacity: 0.3; animation: float 15s infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(100vh) rotate(0deg); opacity: 0; } 10% { opacity: 0.5; } 90% { opacity: 0.5; } 100% { transform: translateY(-100vh) rotate(720deg); opacity: 0; } }
+        
+        .header { background: rgba(22, 33, 62, 0.95); backdrop-filter: blur(20px); border-bottom: 2px solid var(--accent-green); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .logo { display: flex; align-items: center; gap: 1rem; }
+        .logo-icon { width: 50px; height: 50px; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; animation: glow 2s ease-in-out infinite; }
+        @keyframes glow { 0%, 100% { box-shadow: 0 0 20px rgba(0, 204, 102, 0.5); } 50% { box-shadow: 0 0 40px rgba(0, 204, 102, 0.8); } }
+        .logo h1 { font-size: 1.3rem; background: linear-gradient(90deg, var(--accent-green-light), var(--accent-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .nav a { color: var(--text-secondary); text-decoration: none; padding: 0.5rem 1rem; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; border: 1px solid transparent; cursor: pointer; white-space: nowrap; }
+        .nav a:hover, .nav a.active { color: var(--text-primary); background: rgba(0, 102, 51, 0.2); border-color: var(--accent-green); }
+        .mobile-menu-btn { display: none; background: none; border: none; color: var(--text-primary); font-size: 1.5rem; cursor: pointer; }
+        
+        .container { max-width: 1600px; margin: 0 auto; padding: 1.5rem; }
+        
+        /* 指标卡片 */
+        .metrics-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .metric-card { background: var(--bg-card); border-radius: 16px; padding: 1.2rem; border: 1px solid rgba(0, 102, 51, 0.3); transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .metric-card::before { content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--accent-green), var(--accent-blue)); }
+        .metric-card:hover { transform: translateY(-8px); border-color: var(--accent-green-light); box-shadow: 0 15px 45px rgba(0, 102, 51, 0.4); }
+        .metric-icon { width: 45px; height: 45px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-bottom: 0.6rem; }
+        .metric-icon.green { background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); }
+        .metric-icon.blue { background: linear-gradient(135deg, #0066cc, var(--accent-blue)); }
+        .metric-icon.red { background: linear-gradient(135deg, #cc0000, var(--danger)); }
+        .metric-icon.orange { background: linear-gradient(135deg, #cc6600, var(--warning)); }
+        .metric-icon.purple { background: linear-gradient(135deg, var(--accent-purple), #a855f7); }
+        .metric-icon.cyan { background: linear-gradient(135deg, #0891b2, #22d3ee); }
+        .metric-value { font-size: 1.6rem; font-weight: bold; color: var(--accent-blue); }
+        .metric-label { color: var(--text-secondary); font-size: 0.75rem; margin-top: 0.3rem; }
+        .metric-trend { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.4rem; font-size: 0.7rem; }
+        .trend-up { color: var(--success); } .trend-down { color: var(--danger); }
+        
+        /* 主内容区 */
+        .main-content { display: grid; grid-template-columns: 1fr 400px; gap: 1.5rem; }
+        .card { background: var(--bg-card); border-radius: 16px; padding: 1.5rem; border: 1px solid rgba(0, 102, 51, 0.2); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .card-title { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .card-title i { color: var(--accent-green-light); }
+        
+        /* 地区分布网格 */
+        .region-grid { display: grid; grid-template-columns: repeat(11, 1fr); gap: 0.5rem; margin-top: 1rem; }
+        .region-item { text-align: center; padding: 0.6rem; background: rgba(255,255,255,0.03); border-radius: 10px; cursor: pointer; transition: all 0.3s ease; border: 1px solid transparent; }
+        .region-item:hover { background: rgba(0,102,51,0.2); border-color: var(--accent-green); transform: scale(1.05); }
+        .region-dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 auto 0.4rem; display: block; }
+        .region-name { font-size: 0.7rem; color: var(--text-secondary); margin-bottom: 0.2rem; }
+        .region-value { font-size: 0.8rem; font-weight: 600; color: var(--accent-green-light); }
+        .region-alarms { font-size: 0.65rem; color: var(--text-secondary); margin-top: 0.2rem; }
+        
+        /* 图表容器 */
+        .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.5rem; }
+        
+        /* 告警列表 */
+        .alarm-list { display: flex; flex-direction: column; gap: 0.7rem; max-height: 450px; overflow-y: auto; }
+        .alarm-item { background: rgba(255, 68, 68, 0.08); border-left: 4px solid var(--danger); padding: 0.9rem; border-radius: 10px; display: flex; align-items: flex-start; gap: 0.7rem; transition: all 0.3s ease; }
+        .alarm-item:hover { background: rgba(255, 68, 68, 0.15); transform: translateX(5px); }
+        .alarm-item.warning { background: rgba(255, 152, 0, 0.08); border-left-color: var(--warning); }
+        .alarm-icon { font-size: 1.1rem; color: var(--danger); margin-top: 0.1rem; flex-shrink: 0; }
+        .alarm-item.warning .alarm-icon { color: var(--warning); }
+        .alarm-content { flex: 1; min-width: 0; }
+        .alarm-title { font-weight: 600; margin-bottom: 0.25rem; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .alarm-time { color: var(--text-secondary); font-size: 0.7rem; }
+        .alarm-badge { background: var(--danger); color: white; padding: 0.15rem 0.5rem; border-radius: 20px; font-size: 0.65rem; font-weight: 600; flex-shrink: 0; }
+        
+        /* 排名列表 */
+        .ranking-list { display: flex; flex-direction: column; gap: 0.5rem; }
+        .ranking-item { display: flex; align-items: center; gap: 0.7rem; padding: 0.6rem; background: rgba(255, 255, 255, 0.03); border-radius: 10px; transition: all 0.3s ease; }
+        .ranking-item:hover { background: rgba(0, 102, 51, 0.15); transform: translateX(5px); }
+        .ranking-num { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 0.8rem; flex-shrink: 0; }
+        .ranking-num.gold { background: linear-gradient(135deg, #ffd700, #ffaa00); color: #000; }
+        .ranking-num.silver { background: linear-gradient(135deg, #c0c0c0, #a0a0a0); color: #000; }
+        .ranking-num.bronze { background: linear-gradient(135deg, #cd7f32, #b87333); color: #fff; }
+        .ranking-num.normal { background: rgba(255, 255, 255, 0.15); }
+        .ranking-info { flex: 1; min-width: 0; }
+        .ranking-name { font-weight: 600; margin-bottom: 0.25rem; font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ranking-bar { height: 5px; background: rgba(255, 255, 255, 0.08); border-radius: 3px; overflow: hidden; }
+        .ranking-fill { height: 100%; background: linear-gradient(90deg, var(--accent-green), var(--accent-green-light)); border-radius: 3px; }
+        .ranking-score { font-weight: bold; color: var(--accent-green-light); min-width: 42px; text-align: right; font-size: 0.85rem; }
+        
+        .footer { text-align: center; padding: 2rem; color: var(--text-secondary); border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 2rem; font-size: 0.8rem; }
+        
+        @media (max-width: 1400px) { .metrics-grid { grid-template-columns: repeat(3, 1fr); } .main-content { grid-template-columns: 1fr; } .region-grid { grid-template-columns: repeat(6, 1fr); } }
+        @media (max-width: 768px) { .header { padding: 1rem; } .logo h1 { font-size: 1rem; } .nav { display: none; position: absolute; top: 100%; left: 0; right: 0; background: rgba(22,33,62,0.98); flex-direction: column; padding: 1rem; gap: 0.5rem; } .nav.active { display: flex; } .mobile-menu-btn { display: block; } .metrics-grid { grid-template-columns: repeat(2, 1fr); } .charts-row { grid-template-columns: 1fr; } .region-grid { grid-template-columns: repeat(4, 1fr); } }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: rgba(255,255,255,0.05); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb { background: var(--accent-green); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="bg-particles" id="particles"></div>
+    
+    <header class="header">
+        <div class="logo">
+            <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+            <h1>设备健康管理大模型系统</h1>
+        </div>
+        <button class="mobile-menu-btn" id="mobileMenuBtn"><i class="fas fa-bars"></i></button>
+        <nav class="nav" id="mainNav">
+            <a href="index.html" class="active"><i class="fas fa-chart-line"></i> 省公司总览</a>
+            <a href="prediction.html"><i class="fas fa-chart-area"></i> 状态预测</a>
+            <a href="diagnosis.html"><i class="fas fa-stethoscope"></i> 缺陷诊断</a>
+            <a href="maintenance.html"><i class="fas fa-tools"></i> 检修策略</a>
+            <a href="substation.html"><i class="fas fa-building"></i> 变电站总览</a>
+            <a href="equipment.html"><i class="fas fa-cog"></i> 设备详情</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <!-- 6 个核心指标 -->
+        <div class="metrics-grid">
+            <div class="metric-card">
+                <div class="metric-icon green"><i class="fas fa-subway"></i></div>
+                <div class="metric-value">528</div>
+                <div class="metric-label">变电站总数</div>
+                <div class="metric-trend trend-up"><i class="fas fa-arrow-up"></i> +12 本月</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon blue"><i class="fas fa-plug"></i></div>
+                <div class="metric-value">15,840</div>
+                <div class="metric-label">设备总数</div>
+                <div class="metric-trend trend-up"><i class="fas fa-arrow-up"></i> +324 本月</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon green"><i class="fas fa-heartbeat"></i></div>
+                <div class="metric-value">98.6%</div>
+                <div class="metric-label">设备健康率</div>
+                <div class="metric-trend trend-up"><i class="fas fa-arrow-up"></i> +0.3%</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon red"><i class="fas fa-bell"></i></div>
+                <div class="metric-value">23</div>
+                <div class="metric-label">当前告警</div>
+                <div class="metric-trend trend-down"><i class="fas fa-arrow-down"></i> -5 昨日</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon orange"><i class="fas fa-triangle-exclamation"></i></div>
+                <div class="metric-value">12</div>
+                <div class="metric-label">潜在缺陷</div>
+                <div class="metric-trend trend-down"><i class="fas fa-arrow-down"></i> -3 本周</div>
+            </div>
+            <div class="metric-card">
+                <div class="metric-icon purple"><i class="fas fa-clipboard-list"></i></div>
+                <div class="metric-value">89</div>
+                <div class="metric-label">检修工单</div>
+                <div class="metric-trend trend-up"><i class="fas fa-arrow-up"></i> +15 本周</div>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="left-panel">
+                <!-- 地区分布 -->
+                <div class="card" style="margin-bottom: 1.5rem;">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-map-marked-alt"></i>各地区设备健康分布</h2>
+                        <div style="display:flex;gap:1rem;font-size:0.7rem;color:var(--text-secondary);">
+                            <span><i class="fas fa-circle" style="color:var(--success);font-size:0.4rem;"></i> 正常</span>
+                            <span><i class="fas fa-circle" style="color:var(--warning);font-size:0.4rem;"></i> 注意</span>
+                            <span><i class="fas fa-circle" style="color:var(--danger);font-size:0.4rem;"></i> 异常</span>
+                        </div>
+                    </div>
+                    <div class="region-grid" id="regionGrid"></div>
+                </div>
+                
+                <!-- 图表 -->
+                <div class="charts-row">
+                    <div class="card">
+                        <div class="card-header"><h2 class="card-title"><i class="fas fa-chart-pie"></i>设备类型分布</h2></div>
+                        <div id="pieChart" style="width: 100%; height: 280px;"></div>
+                    </div>
+                    <div class="card">
+                        <div class="card-header"><h2 class="card-title"><i class="fas fa-chart-line"></i>健康趋势 (近 6 个月)</h2></div>
+                        <div id="trendChart" style="width: 100%; height: 280px;"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="right-panel">
+                <!-- 实时告警 -->
+                <div class="card" style="margin-bottom: 1.5rem;">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-bell"></i>实时告警</h2>
+                        <span style="color:var(--accent-green-light);font-size:0.7rem;"><i class="fas fa-circle" style="font-size:0.4rem;animation:blink 1s infinite;"></i> 实时</span>
+                    </div>
+                    <div class="alarm-list" id="alarmList">
+                        <div class="alarm-item"><i class="fas fa-exclamation-triangle alarm-icon"></i><div class="alarm-content"><div class="alarm-title">南昌 500kV 变电站 #1 主变油温过高</div><div class="alarm-time">14:35:22</div></div><span class="alarm-badge">紧急</span></div>
+                        <div class="alarm-item warning"><i class="fas fa-exclamation-circle alarm-icon" style="color:var(--warning)"></i><div class="alarm-content"><div class="alarm-title">九江 220kV 变电站 断路器气压偏低</div><div class="alarm-time">14:28:15</div></div></div>
+                        <div class="alarm-item"><i class="fas fa-exclamation-triangle alarm-icon"></i><div class="alarm-content"><div class="alarm-title">赣州 110kV 变电站 避雷器泄漏电流异常</div><div class="alarm-time">14:15:08</div></div><span class="alarm-badge">紧急</span></div>
+                        <div class="alarm-item warning"><i class="fas fa-exclamation-circle alarm-icon" style="color:var(--warning)"></i><div class="alarm-content"><div class="alarm-title">上饶 220kV 变电站 隔离开关触头温度偏高</div><div class="alarm-time">13:52:33</div></div></div>
+                        <div class="alarm-item"><i class="fas fa-exclamation-triangle alarm-icon"></i><div class="alarm-content"><div class="alarm-title">宜春 110kV 变电站 CT 二次回路异常</div><div class="alarm-time">13:41:17</div></div><span class="alarm-badge">紧急</span></div>
+                    </div>
+                </div>
+                
+                <!-- 地区排名 -->
+                <div class="card">
+                    <div class="card-header"><h2 class="card-title"><i class="fas fa-trophy"></i>地区健康排名</h2></div>
+                    <div class="ranking-list">
+                        <div class="ranking-item"><div class="ranking-num gold">1</div><div class="ranking-info"><div class="ranking-name">南昌市公司</div><div class="ranking-bar"><div class="ranking-fill" style="width:99.2%"></div></div></div><div class="ranking-score">99.2</div></div>
+                        <div class="ranking-item"><div class="ranking-num silver">2</div><div class="ranking-info"><div class="ranking-name">赣州市公司</div><div class="ranking-bar"><div class="ranking-fill" style="width:98.8%"></div></div></div><div class="ranking-score">98.8</div></div>
+                        <div class="ranking-item"><div class="ranking-num bronze">3</div><div class="ranking-info"><div class="ranking-name">九江市公司</div><div class="ranking-bar"><div class="ranking-fill" style="width:98.5%"></div></div></div><div class="ranking-score">98.5</div></div>
+                        <div class="ranking-item"><div class="ranking-num normal">4</div><div class="ranking-info"><div class="ranking-name">上饶市公司</div><div class="ranking-bar"><div class="ranking-fill" style="width:98.1%"></div></div></div><div class="ranking-score">98.1</div></div>
+                        <div class="ranking-item"><div class="ranking-num normal">5</div><div class="ranking-info"><div class="ranking-name">宜春市公司</div><div class="ranking-bar"><div class="ranking-fill" style="width:97.8%"></div></div></div><div class="ranking-score">97.8</div></div>
+                        <div class="ranking-item"><div class="ranking-num normal">6</div><div class="ranking-info"><div class="ranking-name">吉安市公司</div><div class="ranking-bar"><div class="ranking-fill" style="width:97.5%"></div></div></div><div class="ranking-score">97.5</div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">© 2026 设备健康管理大模型系统 | 国网江西省电力公司 | 技术支持：AI 开发助手</footer>
+    <style>@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}</style>
+    
+    <script>
+        // 背景粒子
+        var particlesContainer = document.getElementById('particles');
+        for (var i = 0; i < 20; i++) {
+            var p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%';
+            p.style.animationDelay = Math.random() * 15 + 's';
+            particlesContainer.appendChild(p);
+        }
+        
+        // 导航菜单
+        var mobileMenuBtn = document.getElementById('mobileMenuBtn');
+        var mainNav = document.getElementById('mainNav');
+        if (mobileMenuBtn && mainNav) {
+            mobileMenuBtn.addEventListener('click', function() {
+                mainNav.classList.toggle('active');
+            });
+        }
+        
+        // 地区数据
+        var regionData = [
+            {name: '南昌市', value: 99.2, stations: 85, alarms: 2, defects: 1, color: '#00c853'},
+            {name: '赣州市', value: 98.8, stations: 72, alarms: 3, defects: 2, color: '#00c853'},
+            {name: '九江市', value: 98.5, stations: 68, alarms: 5, defects: 2, color: '#ff9800'},
+            {name: '上饶市', value: 98.1, stations: 65, alarms: 4, defects: 1, color: '#ff9800'},
+            {name: '宜春市', value: 97.8, stations: 58, alarms: 3, defects: 2, color: '#ff9800'},
+            {name: '吉安市', value: 97.5, stations: 52, alarms: 2, defects: 1, color: '#00c853'},
+            {name: '抚州市', value: 97.2, stations: 48, alarms: 1, defects: 0, color: '#00c853'},
+            {name: '景德镇', value: 96.9, stations: 35, alarms: 2, defects: 1, color: '#00c853'},
+            {name: '萍乡市', value: 96.5, stations: 32, alarms: 1, defects: 0, color: '#00c853'},
+            {name: '新余市', value: 96.2, stations: 28, alarms: 0, defects: 0, color: '#00c853'},
+            {name: '鹰潭市', value: 95.8, stations: 25, alarms: 0, defects: 0, color: '#00c853'}
+        ];
+        
+        // 生成地区网格
+        var regionGrid = document.getElementById('regionGrid');
+        regionData.forEach(function(r) {
+            var item = document.createElement('div');
+            item.className = 'region-item';
+            item.innerHTML = '<span class="region-dot" style="background:' + r.color + '"></span>' +
+                '<div class="region-name">' + r.name + '</div>' +
+                '<div class="region-value">' + r.stations + '座</div>' +
+                '<div class="region-alarms">' + (r.alarms > 0 ? r.alarms + '告警' : '') + (r.defects > 0 ? ' ' + r.defects + '缺陷' : '') + '</div>';
+            regionGrid.appendChild(item);
+        });
+        
+        // 饼图
+        var pieChart = echarts.init(document.getElementById('pieChart'));
+        pieChart.setOption({
+            tooltip: { trigger: 'item', backgroundColor: 'rgba(22,33,62,0.95)', borderColor: '#006633', textStyle: { color: '#fff' } },
+            legend: { orient: 'vertical', right: '5%', top: 'center', textStyle: { color: '#a0a8c0', fontSize: 10 } },
+            series: [{
+                type: 'pie',
+                radius: ['40%', '70%'],
+                center: ['35%', '50%'],
+                itemStyle: { borderRadius: 8, borderColor: '#16213e', borderWidth: 2 },
+                label: { show: false },
+                data: [
+                    { value: 3520, name: '变压器', itemStyle: { color: '#006633' } },
+                    { value: 4280, name: '断路器', itemStyle: { color: '#00d4ff' } },
+                    { value: 3150, name: '隔离开关', itemStyle: { color: '#7b2cbf' } },
+                    { value: 2890, name: '互感器', itemStyle: { color: '#00cc66' } },
+                    { value: 2000, name: '避雷器', itemStyle: { color: '#ff9800' } }
+                ]
+            }]
+        });
+        
+        // 趋势图
+        var trendChart = echarts.init(document.getElementById('trendChart'));
+        trendChart.setOption({
+            tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,33,62,0.95)', borderColor: '#006633', textStyle: { color: '#fff' } },
+            grid: { top: 20, right: 20, bottom: 30, left: 40 },
+            xAxis: { type: 'category', data: ['9 月', '10 月', '11 月', '12 月', '1 月', '2 月'], axisLine: { lineStyle: { color: '#a0a8c0' } } },
+            yAxis: { type: 'value', min: 95, max: 100, axisLine: { lineStyle: { color: '#a0a8c0' } }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } },
+            series: [{
+                type: 'line',
+                data: [97.2, 97.5, 97.8, 98.1, 98.3, 98.5],
+                smooth: true,
+                lineStyle: { color: '#00cc66', width: 3 },
+                areaStyle: { color: { type: 'linear', x: 0, y: 0, x: 0, y: 1, colorStops: [{ offset: 0, color: 'rgba(0,204,102,0.3)' }, { offset: 1, color: 'rgba(0,204,102,0)' }] } },
+                itemStyle: { color: '#00cc66' }
+            }]
+        });
+        
+        // 响应式
+        window.addEventListener('resize', function() {
+            pieChart.resize();
+            trendChart.resize();
+        });
+        
+        // 实时告警更新
+        setInterval(function() {
+            var alarms = [
+                {title: '南昌 500kV 变电站 #2 主变瓦斯继电器动作', type: 'danger'},
+                {title: '九江 220kV 变电站 SF6 气体压力异常', type: 'warning'},
+                {title: '赣州 110kV 变电站 直流系统接地', type: 'danger'}
+            ];
+            var a = alarms[Math.floor(Math.random() * alarms.length)];
+            var list = document.getElementById('alarmList');
+            var item = document.createElement('div');
+            item.className = 'alarm-item' + (a.type === 'warning' ? ' warning' : '');
+            var now = new Date();
+            var timeStr = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0') + ':' + now.getSeconds().toString().padStart(2,'0');
+            item.innerHTML = '<i class="fas fa-exclamation-' + (a.type === 'warning' ? 'circle' : 'triangle') + ' alarm-icon"></i>' +
+                '<div class="alarm-content"><div class="alarm-title">' + a.title + '</div>' +
+                '<div class="alarm-time">' + timeStr + '</div></div>' +
+                (a.type === 'danger' ? '<span class="alarm-badge">紧急</span>' : '');
+            list.insertBefore(item, list.firstChild);
+            if (list.children.length > 5) list.removeChild(list.lastChild);
+        }, 30000);
+    </script>
+</body>
+</html>

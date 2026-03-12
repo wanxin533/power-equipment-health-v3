@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备缺陷诊断 - 设备健康管理大模型系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0e27; --bg-secondary: #1a1f3a; --bg-card: rgba(22, 33, 62, 0.8);
+            --accent-green: #006633; --accent-green-light: #00cc66; --accent-blue: #00d4ff;
+            --text-primary: #ffffff; --text-secondary: #a0a8c0;
+            --warning: #ff9800; --danger: #ff4444; --success: #00c853;
+        }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1430 100%); color: var(--text-primary); min-height: 100vh; }
+        .header { background: rgba(22, 33, 62, 0.95); backdrop-filter: blur(20px); border-bottom: 2px solid var(--accent-green); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .logo { display: flex; align-items: center; gap: 1rem; }
+        .logo-icon { width: 50px; height: 50px; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .logo h1 { font-size: 1.3rem; background: linear-gradient(90deg, var(--accent-green-light), var(--accent-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .nav a { color: var(--text-secondary); text-decoration: none; padding: 0.5rem 1rem; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; border: 1px solid transparent; cursor: pointer; }
+        .nav a:hover, .nav a.active { color: var(--text-primary); background: rgba(0, 102, 51, 0.2); border-color: var(--accent-green); }
+        .container { max-width: 1600px; margin: 0 auto; padding: 1.5rem; }
+        .breadcrumb { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.85rem; flex-wrap: wrap; }
+        .breadcrumb a { color: var(--accent-blue); text-decoration: none; }
+        
+        .card { background: var(--bg-card); border-radius: 16px; padding: 1.5rem; border: 1px solid rgba(0, 102, 51, 0.2); margin-bottom: 1.5rem; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .card-title { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .card-title i { color: var(--accent-green-light); }
+        
+        /* 诊断流程 */
+        .diagnosis-flow { display: flex; justify-content: space-between; margin-bottom: 2rem; position: relative; }
+        .diagnosis-flow::before { content: ''; position: absolute; top: 25px; left: 50px; right: 50px; height: 3px; background: linear-gradient(90deg, var(--accent-green), var(--accent-blue)); z-index: 0; }
+        .flow-step { position: relative; z-index: 1; text-align: center; flex: 1; }
+        .flow-icon { width: 50px; height: 50px; margin: 0 auto 0.8rem; border-radius: 50%; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; box-shadow: 0 0 20px rgba(0,204,102,0.5); }
+        .flow-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem; }
+        .flow-desc { font-size: 0.75rem; color: var(--text-secondary); }
+        
+        /* 缺陷信息 */
+        .defect-info-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .info-box { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 1.2rem; border-left: 4px solid var(--accent-green); }
+        .info-label { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem; }
+        .info-value { font-size: 1.1rem; font-weight: 600; }
+        .info-value.warning { color: var(--warning); }
+        .info-value.danger { color: var(--danger); }
+        
+        /* 知识图谱 */
+        .kg-container { width: 100%; height: 400px; border-radius: 12px; overflow: hidden; }
+        
+        /* 历史案例 */
+        .case-list { display: flex; flex-direction: column; gap: 0.8rem; }
+        .case-item { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 1.2rem; border: 1px solid rgba(0,102,51,0.2); transition: all 0.3s ease; }
+        .case-item:hover { background: rgba(0,102,51,0.15); border-color: var(--accent-green); }
+        .case-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem; }
+        .case-title { font-weight: 600; font-size: 0.95rem; }
+        .case-date { color: var(--text-secondary); font-size: 0.75rem; }
+        .case-content { font-size: 0.85rem; color: var(--text-secondary); line-height: 1.6; margin-bottom: 0.8rem; }
+        .case-tags { display: flex; gap: 0.5rem; }
+        .case-tag { padding: 0.25rem 0.6rem; border-radius: 20px; font-size: 0.7rem; background: rgba(0,102,51,0.2); color: var(--accent-green-light); }
+        
+        .footer { text-align: center; padding: 2rem; color: var(--text-secondary); border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 2rem; font-size: 0.8rem; }
+        
+        @media (max-width: 768px) { .header { padding: 1rem; } .logo h1 { font-size: 1rem; } .nav { display: none; } .diagnosis-flow { flex-direction: column; gap: 1.5rem; } .diagnosis-flow::before { display: none; } .defect-info-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo"><div class="logo-icon"><i class="fas fa-bolt"></i></div><h1>设备健康管理大模型系统</h1></div>
+        <nav class="nav">
+            <a href="index.html"><i class="fas fa-chart-line"></i> 省公司总览</a>
+            <a href="prediction.html"><i class="fas fa-chart-area"></i> 状态预测</a>
+            <a href="diagnosis.html" class="active"><i class="fas fa-stethoscope"></i> 缺陷诊断</a>
+            <a href="maintenance.html"><i class="fas fa-tools"></i> 检修策略</a>
+            <a href="substation.html"><i class="fas fa-building"></i> 变电站总览</a>
+            <a href="equipment.html"><i class="fas fa-cog"></i> 设备详情</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="index.html"><i class="fas fa-home"></i> 首页</a> / <span>设备缺陷诊断</span>
+        </div>
+        
+        <!-- 诊断流程 -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fas fa-project-diagram"></i>缺陷诊断流程</h2>
+                <span style="color:var(--accent-blue);font-size:0.8rem;"><i class="fas fa-brain"></i> AI 大模型 + 知识图谱</span>
+            </div>
+            <div class="diagnosis-flow">
+                <div class="flow-step">
+                    <div class="flow-icon"><i class="fas fa-bell"></i></div>
+                    <div class="flow-title">缺陷出现</div>
+                    <div class="flow-desc">实时监测告警</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-icon"><i class="fas fa-wave-square"></i></div>
+                    <div class="flow-title">异常感知</div>
+                    <div class="flow-desc">数据趋势分析</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-icon"><i class="fas fa-search"></i></div>
+                    <div class="flow-title">确定类型</div>
+                    <div class="flow-desc">知识图谱匹配</div>
+                </div>
+                <div class="flow-step">
+                    <div class="flow-icon"><i class="fas fa-clipboard-list"></i></div>
+                    <div class="flow-title">处置措施</div>
+                    <div class="flow-desc">智能推荐方案</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 缺陷信息 -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fas fa-triangle-exclamation"></i>当前缺陷信息</h2>
+                <span style="color:var(--warning);font-size:0.8rem;"><i class="fas fa-circle" style="font-size:0.4rem;animation:blink 1s infinite;"></i> 诊断中</span>
+            </div>
+            <div class="defect-info-grid">
+                <div class="info-box">
+                    <div class="info-label">设备信息</div>
+                    <div class="info-value">南昌 500kV 变电站 #1 主变</div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.3rem;">SFP-720000/500 | 投运：2020-06</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-label">缺陷类型</div>
+                    <div class="info-value warning">绝缘受潮</div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.3rem;">编码：DEF-2026-0312-001</div>
+                </div>
+                <div class="info-box">
+                    <div class="info-label">严重程度</div>
+                    <div class="info-value danger">严重</div>
+                    <div style="font-size:0.75rem;color:var(--text-secondary);margin-top:0.3rem;">需 72 小时内处理</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 知识图谱 -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fas fa-project-diagram"></i>缺陷关联知识图谱</h2>
+            </div>
+            <div class="kg-container" id="kgChart"></div>
+        </div>
+        
+        <!-- 历史案例 -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fas fa-history"></i>历史相似案例</h2>
+                <span style="color:var(--text-secondary);font-size:0.8rem;">基于知识图谱匹配</span>
+            </div>
+            <div class="case-list">
+                <div class="case-item">
+                    <div class="case-header">
+                        <div class="case-title">赣州 220kV 变电站 #2 主变绝缘受潮处理</div>
+                        <div class="case-date">2025-11-15</div>
+                    </div>
+                    <div class="case-content">
+                        <strong>异常情况：</strong>油色谱 H2 含量持续增长 (12→18→25μL/L)，微水含量 18ppm。<br>
+                        <strong>诊断结果：</strong>绝缘受潮，原因为呼吸器硅胶失效。<br>
+                        <strong>处置措施：</strong>更换呼吸器硅胶，真空滤油处理，跟踪监测 1 个月。<br>
+                        <strong>处理效果：</strong>H2 含量降至 8μL/L，微水含量降至 10ppm。
+                    </div>
+                    <div class="case-tags">
+                        <span class="case-tag">绝缘受潮</span>
+                        <span class="case-tag">油色谱异常</span>
+                        <span class="case-tag">呼吸器</span>
+                    </div>
+                </div>
+                <div class="case-item">
+                    <div class="case-header">
+                        <div class="case-title">九江 110kV 变电站主变微水超标处理</div>
+                        <div class="case-date">2025-08-22</div>
+                    </div>
+                    <div class="case-content">
+                        <strong>异常情况：</strong>微水含量 22ppm，超过注意值 15ppm。<br>
+                        <strong>诊断结果：</strong>套管密封不良导致受潮。<br>
+                        <strong>处置措施：</strong>套管密封处理，真空滤油，更换硅胶。<br>
+                        <strong>处理效果：</strong>微水含量降至 8ppm，运行正常。
+                    </div>
+                    <div class="case-tags">
+                        <span class="case-tag">微水超标</span>
+                        <span class="case-tag">套管密封</span>
+                        <span class="case-tag">滤油</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">© 2026 设备健康管理大模型系统 | 国网江西省电力公司</footer>
+    <style>@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}</style>
+    
+    <script>
+        // 知识图谱
+        var kgChart = echarts.init(document.getElementById('kgChart'));
+        kgChart.setOption({
+            tooltip: {},
+            series: [{
+                type: 'graph',
+                layout: 'force',
+                force: { repulsion: 300, edgeLength: 100, gravity: 0.1 },
+                roam: true,
+                label: { show: true, position: 'right', color: '#fff', fontSize: 11 },
+                edgeSymbol: ['circle', 'arrow'],
+                edgeSymbolSize: [4, 10],
+                data: [
+                    { name: '绝缘受潮', symbolSize: 50, itemStyle: { color: '#ff9800' }, value: '缺陷' },
+                    { name: 'H2 含量增长', symbolSize: 35, itemStyle: { color: '#00d4ff' } },
+                    { name: '微水超标', symbolSize: 35, itemStyle: { color: '#00d4ff' } },
+                    { name: '呼吸器失效', symbolSize: 30, itemStyle: { color: '#ff4444' } },
+                    { name: '套管密封不良', symbolSize: 30, itemStyle: { color: '#ff4444' } },
+                    { name: '真空滤油', symbolSize: 30, itemStyle: { color: '#00c853' } },
+                    { name: '更换硅胶', symbolSize: 30, itemStyle: { color: '#00c853' } },
+                    { name: '密封处理', symbolSize: 30, itemStyle: { color: '#00c853' } }
+                ],
+                links: [
+                    { source: 'H2 含量增长', target: '绝缘受潮', label: { show: true, formatter: '导致' } },
+                    { source: '微水超标', target: '绝缘受潮', label: { show: true, formatter: '导致' } },
+                    { source: '呼吸器失效', target: 'H2 含量增长', label: { show: true, formatter: '引起' } },
+                    { source: '套管密封不良', target: '微水超标', label: { show: true, formatter: '引起' } },
+                    { source: '真空滤油', target: '绝缘受潮', label: { show: true, formatter: '治理' } },
+                    { source: '更换硅胶', target: '呼吸器失效', label: { show: true, formatter: '治理' } },
+                    { source: '密封处理', target: '套管密封不良', label: { show: true, formatter: '治理' } }
+                ]
+            }]
+        });
+        
+        window.addEventListener('resize', function() { kgChart.resize(); });
+    </script>
+</body>
+</html>

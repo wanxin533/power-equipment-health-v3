@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备状态预测 - 设备健康管理大模型系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0e27; --bg-secondary: #1a1f3a; --bg-card: rgba(22, 33, 62, 0.8);
+            --accent-green: #006633; --accent-green-light: #00cc66; --accent-blue: #00d4ff;
+            --text-primary: #ffffff; --text-secondary: #a0a8c0;
+            --warning: #ff9800; --danger: #ff4444; --success: #00c853;
+        }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1430 100%); color: var(--text-primary); min-height: 100vh; }
+        .header { background: rgba(22, 33, 62, 0.95); backdrop-filter: blur(20px); border-bottom: 2px solid var(--accent-green); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .logo { display: flex; align-items: center; gap: 1rem; }
+        .logo-icon { width: 50px; height: 50px; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .logo h1 { font-size: 1.3rem; background: linear-gradient(90deg, var(--accent-green-light), var(--accent-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .nav a { color: var(--text-secondary); text-decoration: none; padding: 0.5rem 1rem; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; border: 1px solid transparent; cursor: pointer; }
+        .nav a:hover, .nav a.active { color: var(--text-primary); background: rgba(0, 102, 51, 0.2); border-color: var(--accent-green); }
+        .container { max-width: 1600px; margin: 0 auto; padding: 1.5rem; }
+        .breadcrumb { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.85rem; flex-wrap: wrap; }
+        .breadcrumb a { color: var(--accent-blue); text-decoration: none; }
+        
+        .card { background: var(--bg-card); border-radius: 16px; padding: 1.5rem; border: 1px solid rgba(0, 102, 51, 0.2); margin-bottom: 1.5rem; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .card-title { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .card-title i { color: var(--accent-green-light); }
+        
+        /* 设备选择器 */
+        .device-selector { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+        .device-selector select, .device-selector input { padding: 0.7rem 1rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.15); background: rgba(255,255,255,0.05); color: var(--text-primary); font-size: 0.9rem; }
+        .device-selector button { padding: 0.7rem 1.5rem; border: none; border-radius: 10px; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; }
+        .device-selector button:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,102,51,0.4); }
+        
+        /* 预测结果网格 */
+        .prediction-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+        .prediction-card { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 1.2rem; text-align: center; border: 1px solid rgba(0,102,51,0.2); }
+        .prediction-icon { width: 50px; height: 50px; margin: 0 auto 0.8rem; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .prediction-icon.normal { background: linear-gradient(135deg, #006633, #00cc66); }
+        .prediction-icon.warning { background: linear-gradient(135deg, #cc6600, #ff9800); }
+        .prediction-icon.danger { background: linear-gradient(135deg, #cc0000, #ff4444); }
+        .prediction-value { font-size: 1.8rem; font-weight: bold; color: var(--accent-blue); margin-bottom: 0.3rem; }
+        .prediction-label { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem; }
+        .prediction-trend { font-size: 0.75rem; }
+        .trend-up { color: var(--danger); } .trend-down { color: var(--success); }
+        
+        /* 图表容器 */
+        .chart-container { width: 100%; height: 350px; }
+        
+        /* 潜在缺陷列表 */
+        .defect-list { display: flex; flex-direction: column; gap: 0.8rem; }
+        .defect-item { background: rgba(255, 152, 0, 0.08); border-left: 4px solid var(--warning); padding: 1rem; border-radius: 10px; display: flex; gap: 1rem; align-items: flex-start; }
+        .defect-item.danger { background: rgba(255, 68, 68, 0.08); border-left-color: var(--danger); }
+        .defect-icon { font-size: 1.3rem; color: var(--warning); margin-top: 0.1rem; flex-shrink: 0; }
+        .defect-item.danger .defect-icon { color: var(--danger); }
+        .defect-content { flex: 1; }
+        .defect-title { font-weight: 600; margin-bottom: 0.4rem; font-size: 0.95rem; }
+        .defect-desc { color: var(--text-secondary); font-size: 0.8rem; margin-bottom: 0.5rem; line-height: 1.5; }
+        .defect-actions { display: flex; gap: 0.5rem; }
+        .defect-actions button { padding: 0.4rem 0.8rem; border: none; border-radius: 6px; font-size: 0.75rem; cursor: pointer; transition: all 0.3s ease; }
+        .btn-primary { background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--accent-blue) !important; color: var(--accent-blue); }
+        
+        /* 预控措施 */
+        .measure-box { background: rgba(0, 102, 51, 0.1); border: 1px solid var(--accent-green); border-radius: 12px; padding: 1.2rem; margin-top: 1rem; }
+        .measure-title { font-weight: 600; color: var(--accent-green-light); margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem; }
+        .measure-list { display: flex; flex-direction: column; gap: 0.5rem; }
+        .measure-item { display: flex; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); }
+        .measure-item::before { content: '✓'; color: var(--accent-green-light); font-weight: bold; }
+        
+        .footer { text-align: center; padding: 2rem; color: var(--text-secondary); border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 2rem; font-size: 0.8rem; }
+        
+        @media (max-width: 1200px) { .prediction-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 768px) { .header { padding: 1rem; } .logo h1 { font-size: 1rem; } .nav { display: none; } .prediction-grid { grid-template-columns: 1fr; } .device-selector { flex-direction: column; } .device-selector select, .device-selector input, .device-selector button { width: 100%; } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo"><div class="logo-icon"><i class="fas fa-bolt"></i></div><h1>设备健康管理大模型系统</h1></div>
+        <nav class="nav">
+            <a href="index.html"><i class="fas fa-chart-line"></i> 省公司总览</a>
+            <a href="prediction.html" class="active"><i class="fas fa-chart-area"></i> 状态预测</a>
+            <a href="diagnosis.html"><i class="fas fa-stethoscope"></i> 缺陷诊断</a>
+            <a href="maintenance.html"><i class="fas fa-tools"></i> 检修策略</a>
+            <a href="substation.html"><i class="fas fa-building"></i> 变电站总览</a>
+            <a href="equipment.html"><i class="fas fa-cog"></i> 设备详情</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="index.html"><i class="fas fa-home"></i> 首页</a> / <span>设备状态预测</span>
+        </div>
+        
+        <!-- 设备选择器 -->
+        <div class="device-selector">
+            <select id="regionSelect">
+                <option value="">选择地区</option>
+                <option value="南昌市">南昌市</option>
+                <option value="赣州市">赣州市</option>
+                <option value="九江市">九江市</option>
+            </select>
+            <select id="voltageSelect">
+                <option value="">电压等级</option>
+                <option value="500kV">500kV</option>
+                <option value="220kV">220kV</option>
+                <option value="110kV">110kV</option>
+            </select>
+            <select id="deviceSelect">
+                <option value="">选择设备</option>
+                <option value="1">南昌 500kV 变电站 #1 主变</option>
+                <option value="2">赣州 220kV 章贡变电站 #1 主变</option>
+                <option value="3">九江 220kV 浔阳变电站 #2 主变</option>
+            </select>
+            <button onclick="loadPrediction()"><i class="fas fa-search"></i> 加载预测</button>
+        </div>
+        
+        <!-- 预测结果卡片 -->
+        <div class="prediction-grid">
+            <div class="prediction-card">
+                <div class="prediction-icon normal"><i class="fas fa-heartbeat"></i></div>
+                <div class="prediction-value">98.5</div>
+                <div class="prediction-label">当前健康评分</div>
+                <div class="prediction-trend trend-down"><i class="fas fa-arrow-down"></i> 7 天后 97.8</div>
+            </div>
+            <div class="prediction-card">
+                <div class="prediction-icon warning"><i class="fas fa-thermometer-half"></i></div>
+                <div class="prediction-value">52.3°C</div>
+                <div class="prediction-label">顶层油温 (当前)</div>
+                <div class="prediction-trend trend-up"><i class="fas fa-arrow-up"></i> 7 天后 58.5°C</div>
+            </div>
+            <div class="prediction-card">
+                <div class="prediction-icon normal"><i class="fas fa-flask"></i></div>
+                <div class="prediction-value">15</div>
+                <div class="prediction-label">H2 含量 (μL/L)</div>
+                <div class="prediction-trend trend-down"><i class="fas fa-arrow-down"></i> 7 天后 18</div>
+            </div>
+            <div class="prediction-card">
+                <div class="prediction-icon danger"><i class="fas fa-triangle-exclamation"></i></div>
+                <div class="prediction-value">2</div>
+                <div class="prediction-label">潜在缺陷</div>
+                <div class="prediction-trend"><span style="color:var(--text-secondary)">需关注</span></div>
+            </div>
+        </div>
+        
+        <!-- 趋势图表 -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fas fa-chart-line"></i>未来 7 天数据预测趋势</h2>
+                <span style="color:var(--accent-blue);font-size:0.8rem;"><i class="fas fa-robot"></i> AI 大模型预测</span>
+            </div>
+            <div class="chart-container" id="trendChart"></div>
+        </div>
+        
+        <!-- 潜在缺陷 -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="card-title"><i class="fas fa-triangle-exclamation"></i>潜在缺陷识别</h2>
+                <span style="color:var(--warning);font-size:0.8rem;"><i class="fas fa-circle" style="font-size:0.4rem;animation:blink 1s infinite;"></i> 实时分析</span>
+            </div>
+            <div class="defect-list">
+                <div class="defect-item danger">
+                    <i class="fas fa-exclamation-triangle defect-icon"></i>
+                    <div class="defect-content">
+                        <div class="defect-title">绝缘受潮风险</div>
+                        <div class="defect-desc">基于油色谱数据 (H2、C2H2) 增长趋势及微水含量变化，预测未来 7 天内可能存在绝缘受潮风险。建议加强油色谱监测频率，关注微水含量变化。</div>
+                        <div class="defect-actions">
+                            <button class="btn-primary" onclick="showMeasures(1)"><i class="fas fa-shield-alt"></i> 查看预控措施</button>
+                            <button class="btn-outline"><i class="fas fa-file-export"></i> 导出报告</button>
+                        </div>
+                        <div class="measure-box" id="measure1" style="display:none;">
+                            <div class="measure-title"><i class="fas fa-clipboard-list"></i> 预控措施建议</div>
+                            <div class="measure-list">
+                                <div class="measure-item">加强油色谱监测，由每月 1 次调整为每周 1 次</div>
+                                <div class="measure-item">关注微水含量变化，超过 15ppm 时进行真空滤油处理</div>
+                                <div class="measure-item">检查呼吸器硅胶是否变色，及时更换</div>
+                                <div class="measure-item">检查套管密封情况，必要时进行密封处理</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="defect-item">
+                    <i class="fas fa-exclamation-circle defect-icon"></i>
+                    <div class="defect-content">
+                        <div class="defect-title">油温偏高趋势</div>
+                        <div class="defect-desc">基于负载率及环境温度预测，未来 7 天顶层油温可能持续上升，最高达 58.5°C。建议关注冷却系统运行状态。</div>
+                        <div class="defect-actions">
+                            <button class="btn-primary" onclick="showMeasures(2)"><i class="fas fa-shield-alt"></i> 查看预控措施</button>
+                            <button class="btn-outline"><i class="fas fa-file-export"></i> 导出报告</button>
+                        </div>
+                        <div class="measure-box" id="measure2" style="display:none;">
+                            <div class="measure-title"><i class="fas fa-clipboard-list"></i> 预控措施建议</div>
+                            <div class="measure-list">
+                                <div class="measure-item">检查冷却器运行状态，确保风扇正常启停</div>
+                                <div class="measure-item">清理冷却器表面积尘，提高散热效率</div>
+                                <div class="measure-item">监测负载变化，避免长时间过载运行</div>
+                                <div class="measure-item">环境温度高时，可考虑投入备用冷却器</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">© 2026 设备健康管理大模型系统 | 国网江西省电力公司</footer>
+    <style>@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}</style>
+    
+    <script>
+        function showMeasures(id) {
+            var box = document.getElementById('measure' + id);
+            box.style.display = box.style.display === 'none' ? 'block' : 'none';
+        }
+        
+        function loadPrediction() {
+            alert('预测数据已更新 (模拟)');
+        }
+        
+        // 趋势图
+        var trendChart = echarts.init(document.getElementById('trendChart'));
+        var dates = [];
+        var today = new Date();
+        for (var i = 0; i < 7; i++) {
+            var d = new Date(today);
+            d.setDate(d.getDate() + i);
+            dates.push((d.getMonth()+1) + '/' + d.getDate());
+        }
+        
+        trendChart.setOption({
+            tooltip: { trigger: 'axis', backgroundColor: 'rgba(22,33,62,0.95)', borderColor: '#006633', textStyle: { color: '#fff' } },
+            legend: { data: ['顶层油温', 'H2 含量', '健康评分'], textStyle: { color: '#a0a8c0' }, top: 0 },
+            grid: { top: 50, right: 60, bottom: 40, left: 50 },
+            xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: '#a0a8c0' } } },
+            yAxis: [
+                { type: 'value', name: '温度 (°C)', min: 40, max: 70, axisLine: { lineStyle: { color: '#ff9800' } }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } },
+                { type: 'value', name: 'H2(μL/L)', min: 0, max: 30, axisLine: { lineStyle: { color: '#00d4ff' } }, splitLine: { show: false } }
+            ],
+            series: [
+                {
+                    name: '顶层油温', type: 'line', smooth: true,
+                    data: [52.3, 53.5, 54.8, 55.2, 56.5, 57.8, 58.5],
+                    lineStyle: { color: '#ff9800', width: 3 },
+                    itemStyle: { color: '#ff9800' }
+                },
+                {
+                    name: 'H2 含量', type: 'line', smooth: true, yAxisIndex: 1,
+                    data: [15, 15.5, 16.2, 16.8, 17.2, 17.8, 18],
+                    lineStyle: { color: '#00d4ff', width: 3 },
+                    itemStyle: { color: '#00d4ff' }
+                },
+                {
+                    name: '健康评分', type: 'line', smooth: true,
+                    data: [98.5, 98.3, 98.1, 98.0, 97.9, 97.8, 97.8],
+                    lineStyle: { color: '#00c853', width: 3 },
+                    itemStyle: { color: '#00c853' }
+                }
+            ]
+        });
+        
+        window.addEventListener('resize', function() { trendChart.resize(); });
+    </script>
+</body>
+</html>

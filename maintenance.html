@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>检修策略 - 设备健康管理大模型系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6/css/all.min.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-primary: #0a0e27; --bg-secondary: #1a1f3a; --bg-card: rgba(22, 33, 62, 0.8);
+            --accent-green: #006633; --accent-green-light: #00cc66; --accent-blue: #00d4ff;
+            --text-primary: #ffffff; --text-secondary: #a0a8c0;
+            --warning: #ff9800; --danger: #ff4444; --success: #00c853;
+        }
+        body { font-family: 'Microsoft YaHei', Arial, sans-serif; background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1430 100%); color: var(--text-primary); min-height: 100vh; }
+        .header { background: rgba(22, 33, 62, 0.95); backdrop-filter: blur(20px); border-bottom: 2px solid var(--accent-green); padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 1000; }
+        .logo { display: flex; align-items: center; gap: 1rem; }
+        .logo-icon { width: 50px; height: 50px; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+        .logo h1 { font-size: 1.3rem; background: linear-gradient(90deg, var(--accent-green-light), var(--accent-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .nav a { color: var(--text-secondary); text-decoration: none; padding: 0.5rem 1rem; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 0.5rem; font-size: 0.9rem; border: 1px solid transparent; cursor: pointer; }
+        .nav a:hover, .nav a.active { color: var(--text-primary); background: rgba(0, 102, 51, 0.2); border-color: var(--accent-green); }
+        .container { max-width: 1600px; margin: 0 auto; padding: 1.5rem; }
+        .breadcrumb { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; color: var(--text-secondary); font-size: 0.85rem; flex-wrap: wrap; }
+        .breadcrumb a { color: var(--accent-blue); text-decoration: none; }
+        
+        .card { background: var(--bg-card); border-radius: 16px; padding: 1.5rem; border: 1px solid rgba(0, 102, 51, 0.2); margin-bottom: 1.5rem; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+        .card-title { font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+        .card-title i { color: var(--accent-green-light); }
+        
+        /* 策略生成器 */
+        .strategy-generator { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+        
+        /* 策略内容 */
+        .strategy-content { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 1.5rem; }
+        .strategy-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .strategy-title { font-size: 1.2rem; font-weight: 600; color: var(--accent-green-light); }
+        .strategy-meta { font-size: 0.8rem; color: var(--text-secondary); }
+        
+        .strategy-section { margin-bottom: 1.5rem; }
+        .section-title { font-size: 0.95rem; font-weight: 600; color: var(--accent-blue); margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem; }
+        .section-content { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.8; }
+        .section-content ul { padding-left: 1.5rem; }
+        .section-content li { margin-bottom: 0.5rem; }
+        
+        /* 操作面板 */
+        .action-panel { display: flex; flex-direction: column; gap: 1rem; }
+        .action-card { background: rgba(255,255,255,0.03); border-radius: 12px; padding: 1.2rem; text-align: center; border: 1px solid rgba(0,102,51,0.2); transition: all 0.3s ease; cursor: pointer; }
+        .action-card:hover { background: rgba(0,102,51,0.15); border-color: var(--accent-green); transform: translateY(-3px); }
+        .action-icon { width: 50px; height: 50px; margin: 0 auto 0.8rem; border-radius: 12px; background: linear-gradient(135deg, var(--accent-green), var(--accent-green-light)); display: flex; align-items: center; justify-content: center; font-size: 1.3rem; }
+        .action-title { font-weight: 600; font-size: 0.9rem; margin-bottom: 0.3rem; }
+        .action-desc { font-size: 0.75rem; color: var(--text-secondary); }
+        
+        /* 工单信息 */
+        .work-order-info { background: rgba(0,102,51,0.1); border: 1px solid var(--accent-green); border-radius: 12px; padding: 1.2rem; margin-top: 1rem; }
+        .wo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
+        .wo-item { display: flex; flex-direction: column; }
+        .wo-label { font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 0.3rem; }
+        .wo-value { font-size: 0.95rem; font-weight: 600; }
+        
+        .footer { text-align: center; padding: 2rem; color: var(--text-secondary); border-top: 1px solid rgba(255, 255, 255, 0.08); margin-top: 2rem; font-size: 0.8rem; }
+        
+        @media (max-width: 1024px) { .strategy-generator { grid-template-columns: 1fr; } }
+        @media (max-width: 768px) { .header { padding: 1rem; } .logo h1 { font-size: 1rem; } .nav { display: none; } .wo-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo"><div class="logo-icon"><i class="fas fa-bolt"></i></div><h1>设备健康管理大模型系统</h1></div>
+        <nav class="nav">
+            <a href="index.html"><i class="fas fa-chart-line"></i> 省公司总览</a>
+            <a href="prediction.html"><i class="fas fa-chart-area"></i> 状态预测</a>
+            <a href="diagnosis.html"><i class="fas fa-stethoscope"></i> 缺陷诊断</a>
+            <a href="maintenance.html" class="active"><i class="fas fa-tools"></i> 检修策略</a>
+            <a href="substation.html"><i class="fas fa-building"></i> 变电站总览</a>
+            <a href="equipment.html"><i class="fas fa-cog"></i> 设备详情</a>
+        </nav>
+    </header>
+
+    <div class="container">
+        <div class="breadcrumb">
+            <a href="index.html"><i class="fas fa-home"></i> 首页</a> / <span>检修策略</span>
+        </div>
+        
+        <div class="strategy-generator">
+            <div class="left-panel">
+                <!-- 检修策略报告 -->
+                <div class="card">
+                    <div class="card-header">
+                        <h2 class="card-title"><i class="fas fa-file-alt"></i>差异化检修策略报告</h2>
+                        <span style="color:var(--accent-blue);font-size:0.8rem;"><i class="fas fa-robot"></i> AI 大模型生成</span>
+                    </div>
+                    <div class="strategy-content">
+                        <div class="strategy-header">
+                            <div>
+                                <div class="strategy-title">南昌 500kV 变电站 #1 主变 检修策略</div>
+                                <div class="strategy-meta">生成时间：2026-03-12 15:30 | 策略编号：STR-2026-0312-001</div>
+                            </div>
+                            <div style="text-align:right;">
+                                <div style="font-size:1.5rem;font-weight:bold;color:var(--warning);">严重</div>
+                                <div style="font-size:0.75rem;color:var(--text-secondary);">缺陷等级</div>
+                            </div>
+                        </div>
+                        
+                        <div class="strategy-section">
+                            <div class="section-title"><i class="fas fa-info-circle"></i> 设备基本信息</div>
+                            <div class="section-content">
+                                <strong>设备名称：</strong>南昌 500kV 变电站 #1 主变<br>
+                                <strong>设备型号：</strong>SFP-720000/500<br>
+                                <strong>生产厂家：</strong>特变电工<br>
+                                <strong>投运日期：</strong>2020-06-15<br>
+                                <strong>投运年限：</strong>5.7 年
+                            </div>
+                        </div>
+                        
+                        <div class="strategy-section">
+                            <div class="section-title"><i class="fas fa-triangle-exclamation"></i> 缺陷描述</div>
+                            <div class="section-content">
+                                <strong>缺陷类型：</strong>绝缘受潮<br>
+                                <strong>缺陷编码：</strong>DEF-2026-0312-001<br>
+                                <strong>异常情况：</strong>
+                                <ul>
+                                    <li>油色谱 H2 含量持续增长 (12→15→18μL/L)</li>
+                                    <li>微水含量 16ppm，接近注意值 15ppm</li>
+                                    <li>近期降雨频繁，环境湿度较大</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="strategy-section">
+                            <div class="section-title"><i class="fas fa-clipboard-list"></i> 检修项目</div>
+                            <div class="section-content">
+                                <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+                                    <tr style="border-bottom:1px solid rgba(255,255,255,0.1);">
+                                        <th style="text-align:left;padding:0.5rem;">序号</th>
+                                        <th style="text-align:left;padding:0.5rem;">检修项目</th>
+                                        <th style="text-align:left;padding:0.5rem;">类型</th>
+                                        <th style="text-align:left;padding:0.5rem;">工期</th>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0.5rem;">1</td>
+                                        <td style="padding:0.5rem;">呼吸器检查及硅胶更换</td>
+                                        <td style="padding:0.5rem;"><span style="color:var(--success);">C 类</span></td>
+                                        <td style="padding:0.5rem;">2 小时</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0.5rem;">2</td>
+                                        <td style="padding:0.5rem;">套管密封检查及处理</td>
+                                        <td style="padding:0.5rem;"><span style="color:var(--warning);">B 类</span></td>
+                                        <td style="padding:0.5rem;">4 小时</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0.5rem;">3</td>
+                                        <td style="padding:0.5rem;">真空滤油处理</td>
+                                        <td style="padding:0.5rem;"><span style="color:var(--warning);">B 类</span></td>
+                                        <td style="padding:0.5rem;">8 小时</td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:0.5rem;">4</td>
+                                        <td style="padding:0.5rem;">油色谱跟踪监测</td>
+                                        <td style="padding:0.5rem;"><span style="color:var(--success);">C 类</span></td>
+                                        <td style="padding:0.5rem;">持续 1 个月</td>
+                                    </tr>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <div class="strategy-section">
+                            <div class="section-title"><i class="fas fa-users"></i> 人员及资源要求</div>
+                            <div class="section-content">
+                                <ul>
+                                    <li><strong>工作负责人：</strong>1 名 (高级工及以上)</li>
+                                    <li><strong>工作班成员：</strong>3-4 名 (持高压电工证)</li>
+                                    <li><strong>专用工具：</strong>真空滤油机、微水测试仪、油色谱分析仪</li>
+                                    <li><strong>材料准备：</strong>变色硅胶 20kg、密封圈若干、绝缘油 200L(备用)</li>
+                                </ul>
+                            </div>
+                        </div>
+                        
+                        <div class="strategy-section">
+                            <div class="section-title"><i class="fas fa-shield-alt"></i> 安全措施</div>
+                            <div class="section-content">
+                                <ul>
+                                    <li>严格执行工作票制度，办理第一种工作票</li>
+                                    <li>工作前进行安全技术交底，明确危险点</li>
+                                    <li>现场设置安全围栏，悬挂标识牌</li>
+                                    <li>滤油作业时注意防火，配备灭火器材</li>
+                                    <li>高处作业系好安全带，专人监护</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="right-panel">
+                <!-- 操作面板 -->
+                <div class="action-panel">
+                    <div class="action-card" onclick="alert('工单已创建！')">
+                        <div class="action-icon"><i class="fas fa-plus-circle"></i></div>
+                        <div class="action-title">创建检修工单</div>
+                        <div class="action-desc">生成标准工单</div>
+                    </div>
+                    <div class="action-card" onclick="alert('报告已导出！')">
+                        <div class="action-icon"><i class="fas fa-file-pdf"></i></div>
+                        <div class="action-title">导出 PDF 报告</div>
+                        <div class="action-desc">下载策略报告</div>
+                    </div>
+                    <div class="action-card" onclick="alert('已派发至班组！')">
+                        <div class="action-icon"><i class="fas fa-paper-plane"></i></div>
+                        <div class="action-title">派发至班组</div>
+                        <div class="action-desc">推送执行班组</div>
+                    </div>
+                    <div class="action-card" onclick="alert('已归档！')">
+                        <div class="action-icon"><i class="fas fa-archive"></i></div>
+                        <div class="action-title">归档策略</div>
+                        <div class="action-desc">存入历史库</div>
+                    </div>
+                </div>
+                
+                <!-- 工单信息 -->
+                <div class="work-order-info">
+                    <div style="font-weight:600;color:var(--accent-green-light);margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem;">
+                        <i class="fas fa-clipboard-check"></i> 建议工单信息
+                    </div>
+                    <div class="wo-grid">
+                        <div class="wo-item">
+                            <div class="wo-label">计划开始时间</div>
+                            <div class="wo-value">2026-03-15 09:00</div>
+                        </div>
+                        <div class="wo-item">
+                            <div class="wo-label">预计工期</div>
+                            <div class="wo-value">1 天</div>
+                        </div>
+                        <div class="wo-item">
+                            <div class="wo-label">责任班组</div>
+                            <div class="wo-value">变电检修一班</div>
+                        </div>
+                        <div class="wo-item">
+                            <div class="wo-label">工作负责人</div>
+                            <div class="wo-value">待指派</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">© 2026 设备健康管理大模型系统 | 国网江西省电力公司</footer>
+</body>
+</html>
